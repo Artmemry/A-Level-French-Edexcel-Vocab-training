@@ -468,8 +468,9 @@ CORPUS.forEach(e=>{
    writes «la clase media» for either is right. Words whose plural is a
    different meaning (arms, goods, means…) are kept apart. */
 const EN_PLURAL_KEEP=new Set("arms goods means news customs glasses manners savings earnings clothes spirits remains looks premises quarters grounds papers works letters times sands waters".split(" "));
-function glossKey(s){
-  return xCanonEn(s).split(" ").map(w=>EN_PLURAL_KEEP.has(w)?w:w.replace(/(ss|x|ch|sh|z)es$/,"$1").replace(/([^aeiou])ies$/,"$1y").replace(/([^s])s$/,"$1")).join(" ");
+function glossKey(s){              /* "to increase" (verb) and "increase" (noun) stay apart */
+  const verb=/^\s*to\s/i.test(String(s));
+  return (verb?"to ":"")+xCanonEn(s).split(" ").map(w=>EN_PLURAL_KEEP.has(w)?w:w.replace(/(ss|x|ch|sh|z)es$/,"$1").replace(/([^aeiou])ies$/,"$1y").replace(/([^s])s$/,"$1")).join(" ");
 }
 const GLOSSKEY_TO_ENTRIES={};
 CORPUS.forEach(e=>{ const seen=new Set(); e.en.forEach(g=>{ const c=glossKey(g); if(!c||seen.has(c))return; seen.add(c);
@@ -1587,12 +1588,12 @@ function renderQ(){
       const rf=stripAcc(stripArt(normFr(ans)));
       const means=[...(FORM_SENSE[rf]||[])].filter(g=>!e.en.some(x=>xCanonEn(x)===g));
       const fam=e[K].some(v=>sameFamily(rf, stripAcc(stripArt(normFr(v)))));
-      if(means.length) out.push(...T.coachMeans(ans, means.slice(0,2).join(" / ")));
+      if(means.length) out.push(...T.coachMeans(ans, means.slice(0,2).join(" ; ")));
       if(fam) out.push(T.coachFamily); else if(!means.length) out.push(T.coachNot);
       out.push(...T.coachAsk(e.en[0]));
       const also=e.en.slice(1).filter(g=>xCanonEn(g)!==xCanonEn(e.en[0]));
       out.push(el("span",{class:"note"},T.coachHint,coachPattern(e[K][0],1),
-        also.length? T.coachAlso(also.slice(0,2).join(" / ")) : ""));
+        also.length? T.coachAlso(also.slice(0,2).join(" ; ")) : ""));
     } else {
       const other=(GLOSSKEY_TO_ENTRIES[glossKey(ans)]||[]).filter(x=>x.id!==e.id);
       if(other.length) out.push(...T.coachRecOther(ans, other[0][K][0]));
@@ -1610,7 +1611,7 @@ function renderQ(){
     let sibs="";
     if(targetLang && q<3){
       const oth=sibsOf(e.en[0], e).map(x=>x[K][0]);
-      if(oth.length) sibs=[...new Set(oth)].slice(0,3).join(" · ");
+      if(oth.length) sibs=[...new Set(oth)].slice(0,3).join(" ; ");
     }
     const fb=el("div",{class:"feedback "+(q>=3?"good":"bad")},res.msg,
         sibs? el("span",{class:"note"},T.sibNote,sibs):null,
