@@ -205,9 +205,9 @@ const T={
   dueCard:n=>n+" carte"+(n>1?"s":"")+" à réviser aujourd'hui",
   startReview:"Lancer la révision →",
   unitsLabel:"Unités",
-  unitMeta:(l,w,s,m)=>`${l} leçons · ${w} mots · ${s} vus · ${m} maîtrisés`,
+  unitMeta:(l,w,s,m)=>`${l} leçons · ${w} mots`+(s?` · ${s} vus`:"")+(m?` · ${m} maîtrisés`:""),
   lessonLine:(n,t,c)=>`Leçon ${n} — ${t} (${c} mots)`,
-  lessonMeta:(s,m)=>`${s} vus · ${m} maîtrisés`,
+  lessonMeta:(s,m)=>[s?`${s} vus`:"",m?`${m} maîtrisés`:""].filter(Boolean).join(" · "),
   accSuffix:" % de précision",
   list:"Liste", practise:"S'entraîner",
   backUnits:"← Retour aux unités", practiseThis:"S'entraîner sur cette liste",
@@ -1467,19 +1467,15 @@ function renderAccueil(){
     }
     v.append(card);
   }
-  v.append(
-    el("div",{class:"card"},
-      el("label",{for:"student-name",style:"font-weight:600;font-size:.9rem"},T.nameLabel),
-      el("input",{id:"student-name",class:"typed",style:"margin-top:8px",value:S.name||"",placeholder:T.namePh,
-        oninput:e=>{S.name=e.target.value.trim();save()}}),
-      el("label",{style:"font-weight:600;font-size:.9rem;display:block;margin-top:14px"},T.clsLabel),
-      el("p",{class:"lede",style:"font-size:.82rem;margin:2px 0 0"},T.clsHint),
-      classButtons(),
-      el("label",{for:"student-sid",style:"font-weight:600;font-size:.9rem;display:block;margin-top:14px"},T.sidLabel),
-      el("p",{class:"lede",style:"font-size:.82rem;margin:2px 0 0"},T.sidHint),
-      el("input",{id:"student-sid",class:"typed",style:"margin-top:8px",value:S.sid||"",placeholder:T.sidPh,
-        oninput:e=>{S.sid=e.target.value.trim();save()}}),
-      el("div",{class:"btn-row"},audioToggle()), voicePicker()));
+  if(!a){
+    const Lr=S.last&&UNITS[S.last.u]&&UNITS[S.last.u].lessons[S.last.l];
+    const uid0=Lr?S.last.u:UNIT_ORDER[0], lid0=Lr?S.last.l:(UNITS[uid0]&&UNITS[uid0].lessonOrder[0]);
+    const L0=uid0&&lid0&&UNITS[uid0].lessons[lid0];
+    if(L0) v.append(el("div",{class:"card start-card",style:"margin-top:14px;border:2px solid var(--bleu)"},
+      el("h3",null,Lr?"Continuez · Continue":"Commencez ici · Start here"),
+      el("p",{class:"lede",style:"margin:2px 0 8px;font-size:.92rem"},uid0+" · "+UNITS[uid0].name+" — "+T.lessonLine(lid0.split(".")[1],L0.title,L0.ids.length)),
+      el("div",{class:"btn-row",style:"margin:0"},el("button",{class:"btn primary",onclick:()=>startLesson(uid0,lid0)},T.practise+" →"))));
+  }
   if(dueN) v.append(el("div",{class:"card",style:"margin-top:14px;border-color:var(--rouge)"},
     el("h3",null,T.dueCard(dueN)),
     el("div",{class:"btn-row"},el("button",{class:"btn primary",onclick:()=>go("revision")},T.startReview))));
@@ -1516,6 +1512,21 @@ function renderAccueil(){
       v.append(wrap);
     }
   });
+  v.append(el("details",{class:"card me-card",style:"margin-top:18px"},
+    el("summary",{style:"cursor:pointer;font-weight:600"},"Ton nom, ta classe, l’audio"),
+    el("div",{style:"margin-top:10px"},
+      el("label",{for:"student-name",style:"font-weight:600;font-size:.9rem"},T.nameLabel),
+      el("input",{id:"student-name",class:"typed",style:"margin-top:8px",value:S.name||"",placeholder:T.namePh,
+        oninput:e=>{S.name=e.target.value.trim();save()}}),
+      el("label",{style:"font-weight:600;font-size:.9rem;display:block;margin-top:14px"},T.clsLabel),
+      el("p",{class:"lede",style:"font-size:.82rem;margin:2px 0 0"},T.clsHint),
+      classButtons(),
+      el("label",{for:"student-sid",style:"font-weight:600;font-size:.9rem;display:block;margin-top:14px"},T.sidLabel),
+      el("p",{class:"lede",style:"font-size:.82rem;margin:2px 0 0"},T.sidHint),
+      el("input",{id:"student-sid",class:"typed",style:"margin-top:8px",value:S.sid||"",placeholder:T.sidPh,
+        oninput:e=>{S.sid=e.target.value.trim();save()}}),
+      el("div",{class:"btn-row"},audioToggle()), voicePicker())));
+  if(!S.name){ const d=v.querySelector(".me-card"); if(d) d.open=true; }
 }
 
 /* — liste (printable) — */
@@ -1649,6 +1660,7 @@ function flowUpgrade(id, dir){
   if(dir === "enfr") F.written.add(id);
 }
 function startLesson(uid,lid){
+  S.last={u:uid,l:lid,t:Date.now()}; save();
   const tm=taskModeFor(lid);
   if(tm) return startTaskLesson(uid,lid,tm);
   go("accueil");
