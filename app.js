@@ -413,7 +413,7 @@ function stripAcc(s){return s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").re
 /* Reviewed claims, Oct 2026: commas and colons never decide an answer
    ("metro boulot dodo" = "métro, boulot, dodo"), and the usual abbreviations
    stand for the words: qqn / qn = quelqu'un, qqch / qch = quelque chose. */
-function normFr(s){return s.toLowerCase().replace(/’/g,"'").replace(/\s*\([^)]*\)/g,"").replace(/\.{3}$/,"").replace(/[¡!¿?]/g,"")
+function normFr(s){return s.toLowerCase().replace(/’/g,"'").replace(/\s*\([^)]*\)/g,"").replace(/\s*(?:\.{2,}|…)\s*/g," ").replace(/[¡!¿?]/g,"")
   .replace(/[,:]/g," ").replace(/(^|\s)(qqn|qn)(?=$|\s|[.,;])/g,"$1quelqu'un").replace(/(^|\s)(qqch|qch)(?=$|\s|[.,;])/g,"$1quelque chose")
   .replace(/\s+/g," ").trim()}
 function stripArt(s){return s.replace(CFG.artRe,"")}
@@ -433,7 +433,7 @@ function expandEn(s){
    English answer ("workers rights" = "workers' rights"), and migration /
    migratory are one word ("migration policy" = "migratory policy"). The
    contractions are expanded first, so "don't" still reads "do not". */
-function normEn(s){return expandEn(s.toLowerCase().replace(/’/g,"'")).replace(/'/g,"").replace(/[,:]/g," ").replace(/\bmigratory\b/g,"migration").replace(/-/g," ").replace(/(\w)iz(e[sdr]?|ing|ation)\b/g,"$1is$2").replace(/\s*\([^)]*\)/g,"").replace(/\.{3}$/,"").replace(/[!?.]+$/,"").replace(/\s+/g," ").trim()}
+function normEn(s){return expandEn(s.toLowerCase().replace(/’/g,"'")).replace(/'/g,"").replace(/[,:]/g," ").replace(/\bmigratory\b/g,"migration").replace(/-/g," ").replace(/(\w)iz(e[sdr]?|ing|ation)\b/g,"$1is$2").replace(/\s*\([^)]*\)/g,"").replace(/\s*(?:\.{2,}|…)\s*/g," ").replace(/[!?.]+$/,"").replace(/\s+/g," ").trim()}
 
 /* ───────── phrase marking ─────────
    Items of 4+ words (quotations, expressions) are marked on MEANING, not wording:
@@ -596,7 +596,7 @@ function xLexkey(s){
 }
 function xCanonEn(s){
   s=s.toLowerCase().replace(/’/g,"'").replace(/-/g," ").replace(/\s*\([^)]*\)/g,"");
-  s=s.replace(/^(the |a |an |to )/,"").replace(/\.{3}$/,"");
+  s=s.replace(/^(the |a |an |to )/,"").replace(/\s*(?:\.{2,}|…)\s*/g," ");
   return s.replace(/\s+/g," ").trim();
 }
 const GLOSS_TO_ENTRIES={}, LEX_TO_GLOSSES={};
@@ -937,6 +937,8 @@ function numberTier(raw, variants, entry){
   return null;
 }
 /* ───────── answer checking ───────── */
+/* one Canada, one Africa: these names never take un or une */
+const PLACE=/^(le |la |l'|les )(afrique|alg[ée]rie|am[ée]rique|angleterre|asie|europe|belgique|france|france d'outre-mer|martinique|suisse|canada|qu[ée]bec|royaume-uni|s[ée]n[ée]gal|tunisie|maroc|maghreb|hexagone|union europ[ée]enne|r[ée]publique dominicaine|espagne|italie|allemagne|guadeloupe|corse)$/;
 function frTiers(raw, variants, allowFuzzy){
   const vars=variants.map(normFr);
   if(vars.includes(raw)) return {q:5,msg:T.exact,cls:"good"};
@@ -948,6 +950,7 @@ function frTiers(raw, variants, allowFuzzy){
     if(rawHasArt && varHasArt){
       const ra=raw.match(CFG.artRe)[0], va=target.match(CFG.artRe)[0];
       if(ra!==va){
+        if(/^une? $/.test(ra) && PLACE.test(target)) return {q:1,msg:"Nearly. Countries, islands and continents take le, la, l' or les, never un or une.",cls:"bad"};
         if(artCompatible(ra,va)) return {q:5,msg:T.artSwap(target),cls:"good"};
         return {q:1,msg:T.artWrong,cls:"bad"};
       }
